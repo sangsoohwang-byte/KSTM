@@ -1,0 +1,275 @@
+# 2026 영업부 성과발표 v1 생성 스크립트 (경성시험기 테마)
+import sys
+from pptx import Presentation
+from pptx.util import Inches, Pt, Emu
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION
+
+NAVY=RGBColor(0x1E,0x27,0x61); GREEN=RGBColor(0x00,0xB0,0x50); TXT=RGBColor(0x1A,0x1A,0x2E)
+GRAY=RGBColor(0x6B,0x72,0x80); LINE=RGBColor(0xDC,0xE2,0xEE); TINT=RGBColor(0xF4,0xF6,0xFB)
+ONDARK=RGBColor(0xCA,0xDC,0xFC); WHITE=RGBColor(0xFF,0xFF,0xFF); LGRAY=RGBColor(0xF2,0xF2,0xF2); MGRAY=RGBColor(0xBF,0xBF,0xBF)
+ASOF='수주 12/7 · 매출 12/11 기준'
+
+p=Presentation(); p.slide_width=Inches(13.333); p.slide_height=Inches(7.5)
+BL=p.slide_layouts[6]
+
+def box(s,x,y,w,h,fill=None,line=None,shape=MSO_SHAPE.RECTANGLE):
+    sh=s.shapes.add_shape(shape,Inches(x),Inches(y),Inches(w),Inches(h))
+    if fill is None: sh.fill.background()
+    else: sh.fill.solid(); sh.fill.fore_color.rgb=fill
+    if line is None: sh.line.fill.background()
+    else: sh.line.color.rgb=line; sh.line.width=Pt(1)
+    sh.shadow.inherit=False
+    return sh
+
+def text(s,x,y,w,h,t,size=14,color=TXT,bold=False,font='Calibri',align=PP_ALIGN.LEFT,anchor=MSO_ANCHOR.TOP):
+    tb=s.shapes.add_textbox(Inches(x),Inches(y),Inches(w),Inches(h)); tf=tb.text_frame; tf.word_wrap=True
+    tf.vertical_anchor=anchor; tf.margin_left=tf.margin_right=Inches(0.05)
+    lines=t if isinstance(t,list) else [t]
+    for i,l in enumerate(lines):
+        para=tf.paragraphs[0] if i==0 else tf.add_paragraph(); para.alignment=align
+        if isinstance(l,tuple): l,kw=l
+        else: kw={}
+        r=para.add_run(); r.text=l; f=r.font; f.size=Pt(kw.get('size',size)); f.bold=kw.get('bold',bold)
+        f.color.rgb=kw.get('color',color); f.name=kw.get('font',font)
+        para.space_after=Pt(kw.get('after',4))
+    return tb
+
+def header(s,title,sub=None,no=None):
+    box(s,0,0,13.333,0.08,NAVY)
+    text(s,0.6,0.35,10.5,0.7,title,28,TXT,True,'Cambria')
+    if sub: text(s,0.6,1.0,11,0.4,sub,14,GRAY)
+    box(s,0.6,1.42,1.0,0.05,GREEN)
+    text(s,0.6,7.0,8,0.3,'경성시험기(주) 기술영업부 | 2026 실적 보고 및 2027 사업 계획',10,GRAY)
+    if no: text(s,11.7,7.0,1.0,0.3,str(no),10,GRAY,align=PP_ALIGN.RIGHT)
+
+def table(s,x,y,w,h,data,colw=None,hl_rows=(),font=12,first_bold=True):
+    R,C=len(data),len(data[0])
+    t=s.shapes.add_table(R,C,Inches(x),Inches(y),Inches(w),Inches(h)).table
+    if colw:
+        for i,cw in enumerate(colw): t.columns[i].width=Inches(cw)
+    for r in range(R):
+        for c in range(C):
+            cell=t.cell(r,c); cell.text=''; tf=cell.text_frame
+            run=tf.paragraphs[0].add_run(); run.text=str(data[r][c]); f=run.font; f.size=Pt(font); f.name='Calibri'
+            tf.paragraphs[0].alignment=PP_ALIGN.CENTER if c>0 else PP_ALIGN.LEFT
+            cell.vertical_anchor=MSO_ANCHOR.MIDDLE
+            cell.margin_left=cell.margin_right=Inches(0.08)
+            cell.fill.solid()
+            if r==0:
+                cell.fill.fore_color.rgb=NAVY; f.color.rgb=WHITE; f.bold=True
+            elif r in hl_rows:
+                cell.fill.fore_color.rgb=TINT; f.bold=True; f.color.rgb=TXT
+            else:
+                cell.fill.fore_color.rgb=WHITE; f.color.rgb=TXT; f.bold=(c==0 and first_bold)
+    return t
+
+def stat(s,x,y,w,h,big,label,sub,dark=False):
+    box(s,x,y,w,h,NAVY if dark else TINT)
+    box(s,x,y,0.08,h,GREEN)
+    text(s,x+0.3,y+0.2,w-0.4,0.4,label,13,ONDARK if dark else GRAY)
+    text(s,x+0.3,y+0.55,w-0.4,0.9,big,36,WHITE if dark else TXT,True,'Cambria')
+    text(s,x+0.3,y+1.45,w-0.4,0.6,sub,12,ONDARK if dark else GRAY)
+
+def style_chart(ch,legend=True):
+    ch.font.size=Pt(11); ch.font.name='Calibri'; ch.font.color.rgb=TXT
+    ch.has_legend=legend; ch.has_title=False
+    if legend: ch.legend.position=XL_LEGEND_POSITION.TOP; ch.legend.include_in_layout=False
+    try:
+        ch.value_axis.major_gridlines.format.line.color.rgb=LINE
+        ch.value_axis.format.line.fill.background()
+        ch.value_axis.tick_labels.font.color.rgb=GRAY
+        ch.category_axis.format.line.color.rgb=LINE
+    except Exception: pass
+
+def cover(title,sub,date):
+    s=p.slides.add_slide(BL)
+    box(s,0,0,13.333,7.5,LGRAY)
+    for (x,y,d) in [(9.4,-1.6,5.2),(11.2,3.9,3.4),(-1.2,5.4,2.6)]:
+        box(s,x,y,d,d,MGRAY,shape=MSO_SHAPE.OVAL)
+    text(s,0.9,2.2,9,1.4,title,40,TXT,True,'Cambria')
+    text(s,0.9,3.65,9,0.6,sub,20,GREEN,True)
+    text(s,0.9,4.5,9,0.8,date,16,TXT)
+    lg=box(s,10.6,6.55,2.2,0.6,None,GRAY); text(s,10.6,6.62,2.2,0.5,'[로고 자리]',12,GRAY,align=PP_ALIGN.CENTER)
+    return s
+
+# 1 표지
+cover('2026 영업부 실적 보고\n및 2027 사업 계획','기술영업부','2026. 12. 30  |  경성시험기 주식회사')
+
+# 2 한눈에
+s=p.slides.add_slide(BL); header(s,'2026년 한눈에 보기',ASOF,2)
+stat(s,0.6,1.8,2.9,2.2,'43.9억','수주 (KPI 매출액)','목표 80억의 55% · 전년 55.3억의 79%',dark=True)
+stat(s,3.7,1.8,2.9,2.2,'56.4억','매출 (세금계산서)','전년 79.9억 (수출 21.2억 포함)')
+stat(s,6.8,1.8,2.9,2.2,'22개사','신규 고객','목표 30개사의 73% · 신규 수주 19.6억')
+stat(s,9.9,1.8,2.9,2.2,'3.2억','수출 수주','전체 수주의 7% · 미국·인도 신규 진입')
+box(s,0.6,4.4,12.2,2.3,WHITE,LINE)
+text(s,0.9,4.55,11.6,2.1,[('핵심 메시지',{'bold':True,'size':16,'color':NAVY,'after':8}),
+ '•  챔버가 주력 부문으로 자리잡음 — 전체 수주의 41% (18.2억)',
+ '•  신규 고객 22개사 확보, 신규 고객 수주가 전체의 45%',
+ '•  자동차(3.1억, 목표 15억)와 특수장비(기타·내화물 15.2억, 목표 30억)가 목표 미달의 주원인',
+ '•  12월 잔여 파이프라인 수주 여부가 연간 실적을 좌우함 (12/26 최종 반영)'],15)
+
+# 3 부문별
+s=p.slides.add_slide(BL); header(s,'2026 수주 실적 — 부문별 목표 대비','단위: 억 원, 공급가액 · '+ASOF,3)
+rows=[['구분','2025 실적','2026 목표','2026 실적','목표 대비'],
+ ['챔버','18.7','25.0','18.2','73%'],['기타 + 내화물','14.3','30.0','15.2','51%'],
+ ['UTM','4.9','6.0','3.9','66%'],['배터리','3.4','4.0','3.5','87%'],
+ ['자동차','14.1','15.0','3.1','21%'],['합계','55.3','80.0','43.9','55%']]
+table(s,0.6,1.8,5.6,3.9,rows,[1.6,1.0,1.0,1.0,1.0],hl_rows=(6,),font=13)
+text(s,0.6,5.85,5.6,0.9,['※ 각 부문 금액에는 개조·수리 수주 포함 (전년과 같은 기준)','※ 기타 13.4억 + 내화물 1.8억'],11,GRAY)
+cd=CategoryChartData(); cd.categories=['챔버','기타+내화물','UTM','배터리','자동차']
+cd.add_series('2026 목표',(25,30,6,4,15)); cd.add_series('2026 실적',(18.2,15.2,3.9,3.5,3.1))
+gf=s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(6.6),Inches(1.7),Inches(6.2),Inches(5.0),cd); ch=gf.chart
+style_chart(ch); pl=ch.plots[0]; pl.gap_width=60; pl.overlap=-10
+pl.series[0].format.fill.solid(); pl.series[0].format.fill.fore_color.rgb=LINE
+pl.series[1].format.fill.solid(); pl.series[1].format.fill.fore_color.rgb=NAVY
+pl.has_data_labels=True; pl.data_labels.font.size=Pt(11); pl.data_labels.number_format='0.0'; pl.data_labels.number_format_is_linked=False
+pl.data_labels.position=XL_LABEL_POSITION.OUTSIDE_END
+
+# 4 월별 누적
+s=p.slides.add_slide(BL); header(s,'월별 수주 추이 — 누적 계획 대비','단위: 억 원 · 월 계획 6.66억',4)
+mon=[6.16,1.48,4.68,2.46,0.92,4.92,2.48,9.63,2.57,2.97,5.57,0.06]
+cum=[];c=0
+for v in mon: c+=v; cum.append(round(c,2))
+cd=CategoryChartData(); cd.categories=[f'{i}월' for i in range(1,13)]
+cd.add_series('월 수주',mon)
+gf=s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(0.6),Inches(1.7),Inches(6.1),Inches(4.9),cd); ch=gf.chart; style_chart(ch,False)
+pl=ch.plots[0]; pl.gap_width=50; pl.series[0].format.fill.solid(); pl.series[0].format.fill.fore_color.rgb=NAVY
+pl.series[0].points[7].format.fill.solid(); pl.series[0].points[7].format.fill.fore_color.rgb=GREEN
+pl.has_data_labels=True; pl.data_labels.font.size=Pt(10); pl.data_labels.number_format='0.0'; pl.data_labels.number_format_is_linked=False; pl.data_labels.position=XL_LABEL_POSITION.OUTSIDE_END
+text(s,0.6,1.55,6,0.3,'월별 수주',13,GRAY,True)
+cd=CategoryChartData(); cd.categories=[f'{i}월' for i in range(1,13)]
+cd.add_series('누적 계획',[round(6.6667*i,1) for i in range(1,13)]); cd.add_series('누적 실적',cum)
+gf=s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS,Inches(6.9),Inches(1.7),Inches(5.9),Inches(4.9),cd); ch=gf.chart; style_chart(ch)
+for se,col in zip(ch.plots[0].series,[MGRAY,GREEN]):
+    se.format.line.color.rgb=col; se.format.line.width=Pt(2.5); se.smooth=False
+    se.marker.format.fill.solid(); se.marker.format.fill.fore_color.rgb=col; se.marker.format.line.color.rgb=col
+text(s,0.6,6.6,12.2,0.4,'8월 KCL 횡성 방폭형 워크인챔버 수주로 9.6억 최대 · 12월은 12/7까지 실적 (최종본에서 갱신)',12,GRAY)
+
+# 5 구성
+s=p.slides.add_slide(BL); header(s,'수주 구성 분석','단위: 억 원 · '+ASOF,5)
+def donut(x,title,cats,vals,cols):
+    text(s,x,1.65,4.0,0.4,title,15,NAVY,True,'Cambria',PP_ALIGN.CENTER)
+    cd=CategoryChartData(); cd.categories=cats; cd.add_series(title,vals)
+    gf=s.shapes.add_chart(XL_CHART_TYPE.DOUGHNUT,Inches(x),Inches(2.05),Inches(4.0),Inches(4.6),cd); ch=gf.chart
+    ch.font.size=Pt(11); ch.font.name='Calibri'; ch.has_title=False; ch.has_legend=True; ch.legend.position=XL_LEGEND_POSITION.BOTTOM; ch.legend.include_in_layout=False
+    pl=ch.plots[0]; pl.has_data_labels=True; dl=pl.data_labels; dl.number_format='0.0'; dl.number_format_is_linked=False; dl.font.size=Pt(11); dl.font.bold=True; dl.font.color.rgb=WHITE
+    for i,cc in enumerate(cols):
+        pt=pl.series[0].points[i]; pt.format.fill.solid(); pt.format.fill.fore_color.rgb=cc
+donut(0.4,'신규 제작 vs 개조·수리',['신규 제작 36.8억 (84%)','개조·수리 7.1억 (16%)'],[36.8,7.1],[NAVY,GREEN])
+donut(4.65,'신규 고객 vs 기존 고객',['기존 고객 24.3억 (55%)','신규 고객 19.6억 (45%)'],[24.3,19.6],[NAVY,GREEN])
+donut(8.9,'내수 vs 수출',['내수 40.7억 (93%)','수출 3.2억 (7%)'],[40.7,3.2],[NAVY,GREEN])
+text(s,0.6,6.65,12.2,0.35,'담당자별: 양길모 18.2 · 이병권 13.6 · 황상수 7.4 · 황치일 2.2 · 이민행 2.2 · 기타 0.2',12,GRAY)
+
+# 6 주요 수주
+s=p.slides.add_slide(BL); header(s,'주요 수주 프로젝트 (1억 원 이상)','단위: 억 원',6)
+rows=[['월','고객','장비','부문','금액','비고'],
+ ['8월','KCL 횡성','방폭형 워크인챔버 (2건)','챔버','7.28','신규 고객'],
+ ['11월','청호나이스','열충격기·수압·염수분무기','챔버','1.73','신규 고객'],
+ ['10월','LGES 미국','배터리 네일시험기','배터리','1.62','수출'],
+ ['3월','DSR제강','수평인장시험기 수리','기타','1.55','개조'],
+ ['1월','엔씨티','대형 온도급변챔버','챔버','1.48',''],
+ ['8월','부경대','낙석방지망 장력시험기','기타','1.43','신규 고객'],
+ ['1월','성일기공','2 kN·m 커플링 내구시험기','기타','1.40',''],
+ ['11월','KTR','압축강도시험기 3 MN','기타','1.15',''],
+ ['6월','아주엔지니어링','지표변위계 성능검사장비','기타','1.07','신규 고객']]
+table(s,0.6,1.75,12.2,4.8,rows,[0.8,2.2,4.6,1.2,1.2,2.2],font=13)
+text(s,0.6,6.6,12.2,0.4,'※ KCL 횡성 방폭형 워크인챔버 3.64억 × 2건(1호기 표기 2줄) — 실제 2대인지 확인 필요',11,GRAY)
+
+# 7 신규 고객·수출
+s=p.slides.add_slide(BL); header(s,'신규 고객 및 수출 현황',ASOF,7)
+box(s,0.6,1.8,6.0,4.9,TINT); box(s,0.6,1.8,6.0,0.6,NAVY)
+text(s,0.8,1.87,5.6,0.5,'신규 고객 22개사 · 수주 19.6억',16,WHITE,True,'Cambria')
+text(s,0.85,2.55,5.6,4.1,[
+ ('챔버',{'bold':True,'color':NAVY}),'KCL 횡성, 청호나이스, 경일대, 충북TP, 케이씨텍, 에프앤디컴퍼니, 한국소방산업기술원, 아이원에너지, 청명첨단소재, 바이트론이앤에스',
+ ('UTM',{'bold':True,'color':NAVY}),'씨엠씨엘, 벤플러스, 스페이스프로',
+ ('기타·특수',{'bold':True,'color':NAVY}),'부경대, 아주엔지니어링, 삼원이앤비, 제이엠, 율촌, 에스비패널, 삼위정밀, 씨넷, 한국후꼬꾸'],12)
+box(s,6.8,1.8,6.0,4.9,TINT); box(s,6.8,1.8,6.0,0.6,NAVY)
+text(s,7.0,1.87,5.6,0.5,'수출 수주 3.2억 (7%)',16,WHITE,True,'Cambria')
+rows=[['고객','장비','금액'],['LGES 미국','배터리 네일시험기','1.62'],['율촌 (수출용)','유압식 UTM 500 kN 외','0.88'],
+ ['효성 인도공장','직물 인장피로시험기','0.38'],['강소남양 중국','기설 장비 수리·점검','0.15'],['삼성SDI 헝가리 외','지그·수리부품','0.16']]
+table(s,7.0,2.6,5.6,2.9,rows,[1.8,2.8,1.0],font=12)
+text(s,7.0,5.65,5.6,1.0,['미국·인도 신규 진입은 성과','중국 Stick Slip 직수출(Ruitai)은 12월 협의 중'],12,GRAY)
+
+# 8 매출
+s=p.slides.add_slide(BL); header(s,'2026 매출 실적 (세금계산서 기준)','단위: 억 원 · 공급가액',8)
+stat(s,0.6,1.8,3.6,2.2,'56.4억','2026 매출 (12/11까지)','전년 79.9억 대비 71%',dark=True)
+rows=[['구분','2026 (12/5까지)','2025 연간'],['영업 (장비)','42.6','46.2'],['A/S','7.9','6.7'],['교정','4.4','5.4'],['수출','[자료요청]','21.2'],['합계','54.9 → 56.4 (12/11)','79.9']]
+table(s,0.6,4.3,3.6,2.5,rows,[1.2,1.4,1.0],hl_rows=(5,),font=11)
+rev=[2.59,9.79,3.50,4.69,4.84,6.52,2.97,2.00,5.83,4.39,6.61,2.69]
+cd=CategoryChartData(); cd.categories=[f'{i}월' for i in range(1,13)]; cd.add_series('월 매출',rev)
+gf=s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(4.6),Inches(1.7),Inches(8.2),Inches(4.6),cd); ch=gf.chart; style_chart(ch,False)
+pl=ch.plots[0]; pl.gap_width=50; pl.series[0].format.fill.solid(); pl.series[0].format.fill.fore_color.rgb=NAVY
+pl.has_data_labels=True; pl.data_labels.font.size=Pt(10); pl.data_labels.number_format='0.0'; pl.data_labels.number_format_is_linked=False; pl.data_labels.position=XL_LABEL_POSITION.OUTSIDE_END
+text(s,4.6,6.35,8.2,0.6,['A/S 7.9억으로 전년(6.7억) 초과 — 10월 나인테크 LGES 사이클러챔버 셋업 2.0억 포함','12월은 12/11까지 · 수출 매출(영세율)은 세금계산서에 없어 별도 집계 필요'],11,GRAY)
+
+# 9 KPI
+s=p.slides.add_slide(BL); header(s,'2026 KPI 실적','기술영업부 KPI 지표 정의서 기준 · KPI 매출액 = 수주 기준',9)
+rows=[['Strategic Task','KPI','가중치','2025 실적','2026 목표','누적 실적','달성률'],
+ ['매출 달성','매출액 (수주)','50','55.3억','80억','43.9억','55%'],
+ ['','신규고객 확보','20','12건','30건','22건','73%'],
+ ['고객 만족','검수서 완성율','20','-','100%','8/13대 (10월)','61%'],
+ ['매뉴얼','매뉴얼 완성율','10','-','100%','[확인 필요]','-']]
+table(s,0.6,1.8,12.2,2.6,rows,[1.8,2.2,1.1,1.5,1.5,2.2,1.9],font=13)
+box(s,0.6,4.7,12.2,1.9,TINT)
+text(s,0.85,4.85,11.8,1.7,[('KPI 해설',{'bold':True,'color':NAVY,'size':15}),
+ '•  매출액(수주): 월 계획 6.66억 대비 월평균 3.7억 — 대형 자동차·특수장비 건 지연이 원인',
+ '•  신규고객: 22개사로 전년(12개사)의 1.8배 — 목표에는 못 미쳤으나 고객 기반은 넓어짐',
+ '•  검수서·매뉴얼: 11월 KPI 실적 반영 후 확정'],13)
+
+# 10 전략 점검
+s=p.slides.add_slide(BL); header(s,'2026 중점 전략 점검','2025.12 발표한 4대 전략 기준',10)
+rows=[['2026 전략','결과','평가'],
+ ['① 포트폴리오 재편 — 챔버·특수장비 집중','챔버 18.2억(전년 수준), 특수장비 15.2억 — 집중했으나 성장은 정체','△'],
+ ['② 챔버 — 반도체·디스플레이 고객 다변화','케이씨텍(반도체) 등 신규 10개사 확보 · EEV 적용은 [확인 필요]','○'],
+ ['③ UTM 경쟁력 — 디자인·프로그램 신규','UTM 수주 3.9억(목표 6억), 신규 고객 3개사','△'],
+ ['④ 해외 시장 개척 — 중국 Stick Slip 직수출','LGES 미국·효성 인도 신규 진입 / 중국 Ruitai 12월 협의 중','△']]
+t=table(s,0.6,1.8,12.2,3.6,rows,[4.6,6.4,1.2],font=13)
+for r in range(1,5):
+    c=t.cell(r,2); c.text_frame.paragraphs[0].runs[0].font.size=Pt(20); c.text_frame.paragraphs[0].runs[0].font.bold=True
+    c.text_frame.paragraphs[0].runs[0].font.color.rgb=GREEN if '○' in c.text else NAVY
+text(s,0.6,5.6,12.2,1.0,['○ 달성 · △ 일부 달성 · × 미달성','평가는 초안 — 부서장 판단으로 확정'],12,GRAY)
+
+# 11 분석
+s=p.slides.add_slide(BL); header(s,'전년 대비 분석 — 잘된 점과 부족한 점',None,11)
+for i,(ttl,items,dark) in enumerate([
+ ('잘된 점',['챔버가 주력으로 자리잡음 (수주의 41%)','신규 고객 22개사 — 전년의 1.8배','미국·인도 수출 신규 진입','A/S 매출 7.9억 — 전년 초과'],True),
+ ('부족한 점',['자동차 3.1억 — 목표의 21%','기타·특수장비 15.2억 — 목표의 51%','UTM 3.9억 — 목표의 66%','수출 수주 비중 7%에 그침'],False),
+ ('원인',['완성차·부품사 투자 축소 (모비스 투자계획 변경 → 네오오토 지연, 남양넥스모 과제 종료)','대형 특수장비 발주 지연 (삼원이앤비, KATRI 이설 내년 예산)','중국 고객 일정 지연 (LUMAKS)'],False)]):
+    x=0.6+i*4.15
+    box(s,x,1.8,3.9,4.9,NAVY if dark else TINT)
+    box(s,x,1.8,3.9,0.08,GREEN)
+    text(s,x+0.25,1.95,3.4,0.5,ttl,18,WHITE if dark else NAVY,True,'Cambria')
+    text(s,x+0.25,2.6,3.45,4.0,['•  '+it for it in items],13,WHITE if dark else TXT)
+
+# 12 2027 목표
+s=p.slides.add_slide(BL); header(s,'2027 수주 목표 (안)','단위: 억 원 · 초안 — 목표 금액은 검토 후 확정',12)
+rows=[['구분','2025 실적','2026 실적','2027 목표(안)','방향'],
+ ['챔버','18.7','18.2','[  ]','반도체·방산·시험기관 확대'],['기타 + 내화물','14.3','15.2','[  ]','시험기관(KCL·KTR) 입찰 대응'],
+ ['UTM','4.9','3.9','[  ]','신규 UTM 라인업 출시'],['배터리','3.4','3.5','[  ]','해외 공장(미국·헝가리) 대응'],
+ ['자동차','14.1','3.1','[  ]','감속기·스틱슬립 등 이월 건 수주'],['합계','55.3','43.9','[  ]','']]
+table(s,0.6,1.8,12.2,3.9,rows,[2.0,1.5,1.5,1.9,5.3],hl_rows=(6,),font=13)
+text(s,0.6,5.9,12.2,0.9,['※ 2026 실적은 12/7 기준 — 12월 수주 반영 후 갱신','※ 이월 파이프라인 9.3억 (네오오토 3.4 · 동보 2.8 · Ruitai 1.4 · 한국콘베어 1.2 · KIMM 0.5)'],12,GRAY)
+
+# 13 2027 전략
+s=p.slides.add_slide(BL); header(s,'2027 중점 추진 전략 (안)',None,13)
+items=[('01','이월 대형 건 조기 수주','네오오토·동보 감속기 시험기, Ruitai 스틱슬립 — 1분기 계약 목표'),
+ ('02','챔버 고객 다변화','반도체·방산·시험기관 — 2026 신규 고객 재구매 유도'),
+ ('03','해외 거점 확대','미국(LGES)·인도(효성)·중국 — 기존 고객 해외 공장 따라가기'),
+ ('04','영업 업무 표준화','영업부 업무 절차서(P01~P07) 시행 — 견적·수주·집금 누락 방지')]
+for i,(n,t1,t2) in enumerate(items):
+    y=1.8+i*1.2
+    box(s,0.6,y,12.2,1.0,TINT)
+    b=box(s,0.8,y+0.18,0.65,0.65,GREEN,shape=MSO_SHAPE.OVAL)
+    text(s,0.8,y+0.25,0.65,0.5,n,16,WHITE,True,align=PP_ALIGN.CENTER)
+    text(s,1.7,y+0.12,4.0,0.8,t1,17,NAVY,True,'Cambria',anchor=MSO_ANCHOR.MIDDLE)
+    text(s,5.6,y+0.12,7.0,0.8,t2,14,TXT,anchor=MSO_ANCHOR.MIDDLE)
+text(s,0.6,6.65,12.2,0.35,'※ 전략 항목은 초안 — 부서장 검토 후 확정',11,GRAY)
+
+# 14 마무리
+cover('감사합니다','2026 영업부 실적 보고 및 2027 사업 계획','기술영업부')
+
+out=sys.argv[1]; p.save(out); print('saved',out)
