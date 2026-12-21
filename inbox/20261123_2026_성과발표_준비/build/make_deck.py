@@ -232,7 +232,7 @@ t=table(s,0.6,1.8,12.2,3.6,rows,[4.6,6.4,1.2],font=13)
 for r in range(1,5):
     c=t.cell(r,2); c.text_frame.paragraphs[0].runs[0].font.size=Pt(20); c.text_frame.paragraphs[0].runs[0].font.bold=True
     c.text_frame.paragraphs[0].runs[0].font.color.rgb=GREEN if '○' in c.text else NAVY
-text(s,0.6,5.6,12.2,1.0,['○ 달성 · △ 일부 달성 · × 미달성','①~③ 부서장 확인 (12/21) — 방향은 맞았으나 성과는 시작 단계 → 2027에 이어서 추진'],12,GRAY)
+text(s,0.6,5.6,12.2,1.0,['○ 달성 · △ 일부 달성 · × 미달성','평가 확정 (12/21) — 방향은 맞았으나 성과는 시작 단계 → 2027에 이어서 추진'],12,GRAY)
 
 # 11 분석
 s=p.slides.add_slide(BL); header(s,'전년 대비 분석 — 잘된 점과 부족한 점',None,11)
