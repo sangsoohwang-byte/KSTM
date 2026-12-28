@@ -11,7 +11,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION
 NAVY=RGBColor(0x1E,0x27,0x61); GREEN=RGBColor(0x00,0xB0,0x50); TXT=RGBColor(0x1A,0x1A,0x2E)
 GRAY=RGBColor(0x6B,0x72,0x80); LINE=RGBColor(0xDC,0xE2,0xEE); TINT=RGBColor(0xF4,0xF6,0xFB)
 ONDARK=RGBColor(0xCA,0xDC,0xFC); WHITE=RGBColor(0xFF,0xFF,0xFF); LGRAY=RGBColor(0xF2,0xF2,0xF2); MGRAY=RGBColor(0xBF,0xBF,0xBF)
-ASOF='수주·매출 12/18 기준'
+ASOF='수주 12/25 · 매출 12/24 기준'
 
 p=Presentation(); p.slide_width=Inches(13.333); p.slide_height=Inches(7.5)
 BL=p.slide_layouts[6]
@@ -102,7 +102,7 @@ cover('2026 영업부 실적 보고\n및 2027 사업 계획','기술영업부','
 # 2 한눈에
 s=p.slides.add_slide(BL); header(s,'2026년 한눈에 보기',ASOF,2)
 stat(s,0.6,1.8,2.9,2.2,'46.8억','수주 (KPI 매출액)','목표 80억의 58% · 전년 55.3억의 85%',dark=True)
-stat(s,3.7,1.8,2.9,2.2,'57.2억','매출 (세금계산서)','전년 79.9억 (수출 21.2억 포함)')
+stat(s,3.7,1.8,2.9,2.2,'61.7억','매출 (세금계산서)','전년 79.9억의 77% (수출 21.2억 포함)')
 stat(s,6.8,1.8,2.9,2.2,'22개사','신규 고객 (11월까지)','목표 30개사의 73% · 신규 수주 19.6억')
 stat(s,9.9,1.8,2.9,2.2,'3.2억','수출 수주','전체 수주의 7% · 미국·인도 신규 진입')
 box(s,0.6,4.4,12.2,2.3,WHITE,LINE)
@@ -147,7 +147,7 @@ gf=s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS,Inches(6.9),Inches(1.7),Inches(
 for se,col in zip(ch.plots[0].series,[MGRAY,GREEN]):
     se.format.line.color.rgb=col; se.format.line.width=Pt(2.5); se.smooth=False
     se.marker.format.fill.solid(); se.marker.format.fill.fore_color.rgb=col; se.marker.format.line.color.rgb=col
-text(s,0.6,6.6,12.2,0.4,'8월 KCL 횡성 방폭형 워크인챔버 수주로 9.6억 최대 · 12월은 12/18까지 (냉열 PTC 챔버 2.4억 포함)',12,GRAY)
+text(s,0.6,6.6,12.2,0.4,'8월 KCL 횡성 방폭형 워크인챔버 수주로 9.6억 최대 · 12월은 냉열 PTC 챔버 2.4억 포함, 12/17 이후 신규 계약 없음 (12/25 확인)',12,GRAY)
 
 # 5 구성
 s=p.slides.add_slide(BL); header(s,'수주 구성 분석','단위: 억 원 · '+ASOF,5)
@@ -197,15 +197,15 @@ text(s,7.0,5.65,5.6,1.0,['미국·인도 신규 진입은 성과','중국 Stick 
 
 # 8 매출
 s=p.slides.add_slide(BL); header(s,'2026 매출 실적 (세금계산서 기준)','단위: 억 원 · 공급가액',8)
-stat(s,0.6,1.8,3.6,2.2,'57.2억','2026 매출 (12/18까지)','전년 79.9억 대비 72%',dark=True)
-rows=[['구분','2026 (12/18까지)','2025 연간'],['영업 (장비)','44.8','46.2'],['A/S','8.2','6.7'],['교정','4.3','5.4'],['수출','[자료요청]','21.2'],['합계','57.2','79.9']]
+stat(s,0.6,1.8,3.6,2.2,'61.7억','2026 매출 (12/24까지)','전년 79.9억 대비 77%',dark=True)
+rows=[['구분','2026 (12/24까지)','2025 연간'],['영업 (장비)','48.8','46.2'],['A/S','8.5','6.7'],['교정','4.4','5.4'],['수출','[자료요청]','21.2'],['합계','61.7','79.9']]
 table(s,0.6,4.3,3.6,2.5,rows,[1.2,1.4,1.0],hl_rows=(5,),font=11)
-rev=[2.59,9.79,3.50,4.51,4.84,6.52,2.97,2.00,5.83,4.39,6.61,3.69]
+rev=[2.59,9.79,3.50,4.69,4.84,6.52,2.97,2.00,5.83,4.39,6.61,7.95]
 cd=CategoryChartData(); cd.categories=[f'{i}월' for i in range(1,13)]; cd.add_series('월 매출',rev)
 gf=s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(4.6),Inches(1.7),Inches(8.2),Inches(4.6),cd); ch=gf.chart; style_chart(ch,False)
 pl=ch.plots[0]; pl.gap_width=50; pl.series[0].format.fill.solid(); pl.series[0].format.fill.fore_color.rgb=NAVY
 pl.has_data_labels=True; pl.data_labels.font.size=Pt(10); pl.data_labels.number_format='0.0'; pl.data_labels.number_format_is_linked=False; pl.data_labels.position=XL_LABEL_POSITION.OUTSIDE_END
-text(s,4.6,6.35,8.2,0.6,['A/S 8.2억으로 전년(6.7억) 초과 — 10월 나인테크 LGES 사이클러챔버 셋업 2.0억 포함','11월 6.61억 확정 · 12월은 12/18까지 · 수출 매출(영세율)은 세금계산서에 없어 별도 집계 필요'],11,GRAY)
+text(s,4.6,6.35,8.2,0.6,['영업 48.8억으로 전년(46.2억) 초과 — 12월 KCL 횡성 2호기 3.6억 · A/S 8.5억도 전년(6.7억) 초과','12월은 12/24까지(1/15까지 추가 발행 가능) · 수출 매출(영세율)은 별도 집계 필요'],11,GRAY)
 
 # 9 KPI
 s=p.slides.add_slide(BL); header(s,'2026 KPI 실적','기술영업부 KPI 지표 정의서 기준 · KPI 매출액 = 수주 기준',9)
@@ -237,7 +237,7 @@ text(s,0.6,5.6,12.2,1.0,['○ 달성 · △ 일부 달성 · × 미달성','평�
 # 11 분석
 s=p.slides.add_slide(BL); header(s,'전년 대비 분석 — 잘된 점과 부족한 점',None,11)
 for i,(ttl,items,dark) in enumerate([
- ('잘된 점',['챔버가 주력으로 자리잡음 (수주의 44%)','신규 고객 22개사 — 전년의 1.8배','미국·인도 수출 신규 진입','A/S 매출 8.2억 — 전년 초과'],True),
+ ('잘된 점',['챔버가 주력으로 자리잡음 (수주의 44%)','신규 고객 22개사 — 전년의 1.8배','미국·인도 수출 신규 진입','장비·A/S 매출 모두 전년 초과'],True),
  ('부족한 점',['자동차 3.3억 — 목표의 22%','기타·특수장비 15.2억 — 목표의 51%','UTM 4.2억 — 목표의 69%','수출 수주 비중 7%에 그침'],False),
  ('원인',['완성차·부품사 투자 축소 (모비스 투자계획 변경 → 네오오토 지연, 남양넥스모 과제 종료)','대형 특수장비 발주 지연 (삼원이앤비, KATRI 이설 내년 예산)','중국 고객 일정 지연 (LUMAKS)'],False)]):
     x=0.6+i*4.15
@@ -247,7 +247,7 @@ for i,(ttl,items,dark) in enumerate([
     text(s,x+0.25,2.6,3.45,4.0,['•  '+it for it in items],13,WHITE if dark else TXT)
 
 # 12 2027 목표
-s=p.slides.add_slide(BL); header(s,'2027 수주 목표 — 80억 원','단위: 억 원 · 2026 실적은 12/18 기준 · 월 목표 6.67억',12)
+s=p.slides.add_slide(BL); header(s,'2027 수주 목표 — 80억 원','단위: 억 원 · 2026 실적은 12/25 기준 · 월 목표 6.67억',12)
 rows=[['구분','2025 실적','2026 실적','2027 목표','증감','방향'],
  ['챔버','18.7','20.6','30.0','+9.4','디스플레이 수요 증가(지텍 진행 7.6억) · 반도체·방산'],
  ['기타 + 내화물','14.3','15.2','23.0','+7.8','시험기관(KCL·KTR) 입찰, 특수장비'],
